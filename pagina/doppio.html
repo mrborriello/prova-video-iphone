@@ -1,0 +1,20 @@
+<!doctype html><meta name=viewport content="width=device-width"><h3 id=s>PRONTO</h3><input id=f type=file accept="video/*"><script type=module>
+// Due video di fila: il primo arriva e si prepara come nell'app, intanto si riapre la galleria.
+// v=nulla: nessuna preparazione; v=prod: mediabunny 1.61.6 senza pausa; v=test: 1.66.8, fermata aprendo la galleria.
+const v=new URLSearchParams(location.search).get('v'),f=document.getElementById('f');
+const log=t=>fetch('/log',{method:'POST',body:`DOPPIO ${v}: ${t}`}).catch(()=>{});
+let n=0,conv=null,p=0,stato='nessuna';
+async function prepara(file){
+ const mb=await import(v==='prod'?'./mb-1.61.6.mjs':'./mb-1.66.8.mjs');
+ const input=new mb.Input({source:new mb.BlobSource(file),formats:mb.ALL_FORMATS});
+ const t=await input.getPrimaryVideoTrack(),fine=await t.computeDuration();
+ const target=new mb.BufferTarget(),output=new mb.Output({format:new mb.Mp4OutputFormat({fastStart:'in-memory'}),target});
+ conv=await mb.Conversion.init({input,output,video:{width:480,codec:'avc',bitrate:600000,frameRate:30,forceTranscode:true,keyFrameInterval:.5},audio:{discard:true},trim:{start:0,end:fine}});
+ conv.onProgress=x=>p=Math.round(x*100);stato='in corso';const t0=performance.now();
+ await conv.execute();stato=conv.state==='canceled'?'fermata':'finita';await log(`preparazione ${stato} al ${p}% dopo ${Math.round(performance.now()-t0)} ms`);
+}
+f.addEventListener('click',()=>{log(`apro la galleria ${n+1}, preparazione ${stato} ${p}%`);if(v==='test'&&conv&&stato==='in corso')void conv.cancel()});
+f.addEventListener('cancel',()=>log('galleria annullata'));
+f.onchange=()=>{const x=f.files[0];if(!x)return;n++;log(`arrivato video ${n} peso=${x.size}, preparazione ${stato} ${p}%`);s.textContent='RICEVUTO '+n;f.value='';
+ if(n===1&&v!=='nulla')prepara(x).catch(e=>{stato='errore';log('preparazione errore '+e.message)})};
+</script>
