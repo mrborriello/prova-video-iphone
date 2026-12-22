@@ -1,0 +1,8 @@
+name: Prova
+options: { bundleIdPrefix: it.prova.video }
+settings: { base: { CODE_SIGNING_ALLOWED: NO, GENERATE_INFOPLIST_FILE: YES, SWIFT_VERSION: "5.0" } }
+targets:
+  Prova: { type: application, platform: iOS, deploymentTarget: "18.0", sources: [App] }
+  UITests: { type: bundle.ui-testing, platform: iOS, deploymentTarget: "18.0", sources: [UITests], dependencies: [{ target: Prova }], settings: { base: { TEST_TARGET_NAME: Prova } } }
+schemes:
+  Prova: { build: { targets: { Prova: all, UITests: [test] } }, test: { targets: [UITests] } }

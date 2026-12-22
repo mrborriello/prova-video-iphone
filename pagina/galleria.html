@@ -1,0 +1,7 @@
+<!doctype html><meta name=viewport content="width=device-width"><h3 id=s>PRONTO</h3><input id=f type=file><pre id=o></pre><script type=module>
+const q=new URLSearchParams(location.search),nome=q.get('nome');const f=document.getElementById('f');if(q.get('accept'))f.accept=q.get('accept');if(q.get('multiple'))f.multiple=true;
+let t0=0;f.addEventListener('click',()=>t0=performance.now());const log=t=>fetch('/log',{method:'POST',body:t});
+f.addEventListener('cancel',()=>{log(`GALLERIA ${nome}: ANNULLATO ms=${Math.round(performance.now()-t0)}`);s.textContent='ANNULLATO'});
+f.onchange=async()=>{const ms=Math.round(performance.now()-t0),x=f.files[0];let info='';try{const mb=await import('./mb-1.66.8.mjs');const i=new mb.Input({source:new mb.BlobSource(x),formats:mb.ALL_FORMATS});const t=await i.getPrimaryVideoTrack();info=`${await t.getCodecParameterString()} ${t.displayWidth}x${t.displayHeight} durata=${await t.computeDuration()}`}catch(e){info='non letto '+e.message}
+await log(`GALLERIA ${nome}: file=${x.name} tipo=${x.type} peso=${x.size} dalTocco=${ms}ms ${info}`);s.textContent='RICEVUTO'};
+</script>

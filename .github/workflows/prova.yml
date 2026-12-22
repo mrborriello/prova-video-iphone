@@ -1,0 +1,48 @@
+name: Prova
+on: { push: {}, workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  prova:
+    strategy:
+      fail-fast: false
+      matrix:
+        ios: ['26', '27']
+        cosa: [comprimi, galleria]
+    name: iOS ${{ matrix.ios }} - ${{ matrix.cosa }}
+    runs-on: ${{ matrix.ios == '27' && 'xcode-27' || 'macos-26' }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Accendi iPhone
+        run: |
+          (node server.js > server.log 2>&1 &)
+          UDID=$(xcrun simctl list devices available -j | node -e "
+            let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const d=JSON.parse(s).devices;
+            const k=Object.keys(d).filter(x=>x.includes('iOS-${{ matrix.ios }}')&&d[x].some(y=>y.name==='iPhone 17')).sort().pop();
+            console.error(k);console.log(d[k].find(y=>y.name==='iPhone 17').udid)})")
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b | tail -1
+      - name: Compressione
+        if: matrix.cosa == 'comprimi'
+        run: |
+          xcrun simctl openurl $UDID http://localhost:8123/comprimi.html
+          for i in $(seq 1 200); do grep -q 'COMPRESSIONE FINITA' risultati/log.txt 2>/dev/null && break; sleep 2; done
+          xcrun simctl io $UDID screenshot risultati/schermo.png || true
+          cat risultati/log.txt
+      - name: Galleria
+        if: matrix.cosa == 'galleria'
+        run: |
+          xcrun simctl addmedia $UDID video/hevc-lungo.mov
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen >/dev/null
+          xcodegen -q
+          set +e
+          xcodebuild test -project Prova.xcodeproj -scheme Prova -destination "id=$UDID" -resultBundlePath risultati/esito.xcresult > risultati/xcodebuild.txt 2>&1
+          esito=$?
+          xcrun xcresulttool export attachments --path risultati/esito.xcresult --output-path risultati/foto
+          rm -rf risultati/esito.xcresult
+          grep -E "Test Case|error:" risultati/xcodebuild.txt | head -40
+          cat risultati/log.txt
+          exit $esito
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'ios${{ matrix.ios }}-${{ matrix.cosa }}', path: risultati, retention-days: 7 }

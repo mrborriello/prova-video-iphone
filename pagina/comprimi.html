@@ -1,0 +1,29 @@
+<!doctype html><meta name=viewport content="width=device-width"><h3 id=s>In corso</h3><pre id=o></pre><script type=module>
+const log=async t=>{o.textContent+=t+'\n';await fetch('/log',{method:'POST',body:t}).catch(()=>{})};
+const FINE=5,attesa=ms=>new Promise(r=>setTimeout(r,ms));
+const limite=(p,ms)=>Promise.race([p,attesa(ms).then(()=>{throw new Error('BLOCCATO dopo '+ms/1000+' s')})]);
+const tipiRec=['video/mp4;codecs=avc1','video/mp4','video/webm'].filter(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
+await log('BROWSER '+navigator.userAgent+' VideoEncoder='+(typeof VideoEncoder)+' registra='+tipiRec.join('|'));
+const db=await new Promise((ok,ko)=>{const r=indexedDB.open('prova',1);r.onupgradeneeded=()=>r.result.createObjectStore('v');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+const metti=(k,b)=>new Promise((ok,ko)=>{const t=db.transaction('v','readwrite');t.objectStore('v').put(b,k);t.oncomplete=ok;t.onerror=()=>ko(t.error)});
+const prendi=k=>new Promise((ok,ko)=>{const r=db.transaction('v').objectStore('v').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+async function A(file,lib,stato){const mb=await import('./'+lib);const input=new mb.Input({source:new mb.BlobSource(file),formats:mb.ALL_FORMATS});const target=new mb.BufferTarget();
+ const output=new mb.Output({format:new mb.Mp4OutputFormat({fastStart:'in-memory'}),target});
+ const c=await mb.Conversion.init({input,output,video:{width:480,codec:'avc',bitrate:600000,frameRate:30,forceTranscode:true,keyFrameInterval:.5},audio:{discard:true},trim:{start:0,end:FINE}});
+ if(!c.isValid)throw new Error('non valida: '+c.discardedTracks.map(d=>d.reason));
+ c.onProgress=p=>stato.p=Math.round(p*100);await c.execute();return new Blob([target.buffer],{type:'video/mp4'})}
+async function B(file,stato,inPagina){const v=document.createElement('video'),url=URL.createObjectURL(file);v.muted=true;v.playsInline=true;v.src=url;
+ if(inPagina){v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01';document.body.append(v)}
+ await new Promise((ok,ko)=>{v.onloadedmetadata=ok;v.onerror=()=>ko(new Error('video non leggibile '+v.error?.code))});stato.p='metadati';
+ const c=document.createElement('canvas');c.width=480;c.height=854;const x=c.getContext('2d');v.currentTime=0;await new Promise(r=>v.onseeked=r);stato.p='pronto';
+ const rec=new MediaRecorder(c.captureStream(30),{mimeType:tipiRec[0],videoBitsPerSecond:600000}),pezzi=[];rec.ondataavailable=e=>e.data.size&&pezzi.push(e.data);const fine=new Promise(r=>rec.onstop=r);
+ rec.start(1000);await v.play();let n=0;const d=()=>{if(rec.state==='inactive')return;x.drawImage(v,0,0,480,854);n++;stato.p='t='+v.currentTime.toFixed(2);if(v.currentTime>=FINE||v.ended){rec.stop();return}requestAnimationFrame(d)};d();await fine;v.remove();stato.p='disegni '+n;return new Blob(pezzi,{type:'video/mp4'})}
+async function prova(nome,f){const stato={p:'-'},t=performance.now();try{const b=await limite(f(stato),25000);await fetch('/file?nome='+nome+'.mp4',{method:'POST',body:b});await log(`OK ${nome} peso=${b.size} ms=${Math.round(performance.now()-t)} ${stato.p}`)}catch(e){await log(`ERRORE ${nome} ${e.message} avanzamento=${stato.p}`)}}
+for(const src of ['h264.mp4','hevc.mov','hevc-hdr.mov']){const n=src.split('.')[0];const b=await(await fetch('/'+src)).blob();await metti(n,b);const riletto=await prendi(n);
+ await prova(n+'_A_vecchia',s=>A(riletto,'mb-1.61.6.mjs',s));
+ await prova(n+'_A_nuova',s=>A(riletto,'mb-1.66.8.mjs',s));
+ await prova(n+'_B_riletto',s=>B(riletto,s));
+ await prova(n+'_B_copia',s=>riletto.arrayBuffer().then(a=>B(new Blob([a],{type:b.type}),s)));
+ await prova(n+'_B_copia_inpagina',s=>riletto.arrayBuffer().then(a=>B(new Blob([a],{type:b.type}),s,true)));}
+await log('COMPRESSIONE FINITA');s.textContent='FINITO';
+</script>
