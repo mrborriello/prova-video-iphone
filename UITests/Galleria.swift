@@ -11,8 +11,7 @@ final class Galleria: XCTestCase {
     continueAfterFailure = true
     var c = URLComponents(string: "http://localhost:8123/galleria.html")!
     c.queryItems = [.init(name: "nome", value: nome), .init(name: "accept", value: accept)] + (multiple ? [.init(name: "multiple", value: "1")] : [])
-    XCUIDevice.shared.system.open(c.url!)
-    _ = safari.wait(for: .runningForeground, timeout: 20)
+    apri(c.url!)
     guard safari.staticTexts["PRONTO"].waitForExistence(timeout: 60) else { foto("pagina"); print(safari.debugDescription); return XCTFail("pagina non aperta") }
     let w = safari.webViews
     guard let b = primo([w.buttons["Choose File"], w.buttons["Choose Files"], w.buttons.firstMatch, w.otherElements["Choose File"]], 10) else { foto("tasto"); print(safari.debugDescription); return XCTFail("tasto non trovato") }
@@ -29,13 +28,17 @@ final class Galleria: XCTestCase {
     if !ok { print(safari.debugDescription) }
     XCTAssertTrue(ok, "\(nome): il video non arriva alla pagina")
   }
+  func apri(_ u: URL) {
+    for _ in 1...4 { XCUIDevice.shared.system.open(u); _ = safari.wait(for: .runningForeground, timeout: 20)
+      if safari.staticTexts["PRONTO"].waitForExistence(timeout: 30) { return } }
+  }
   func test6File() {
     var c = URLComponents(string: "http://localhost:8123/galleria.html")!
     c.queryItems = [.init(name: "nome", value: "menu"), .init(name: "accept", value: "video/*")]
-    XCUIDevice.shared.system.open(c.url!)
+    apri(c.url!)
     guard safari.staticTexts["PRONTO"].waitForExistence(timeout: 60) else { return XCTFail("pagina non aperta") }
     primo([safari.webViews.buttons.firstMatch], 10)?.tap(); sleep(2); foto("menu")
-    primo([safari.buttons["Photo Library"], safari.menuItems["Photo Library"], safari.staticTexts["Photo Library"]], 10)?.tap(); sleep(4)
+    primo([safari.buttons["Photo Library"], safari.menuItems["Photo Library"], safari.staticTexts["Photo Library"]], 10)?.tap(); _ = primo([safari.images.matching(NSPredicate(format: "identifier CONTAINS 'PXGGridLayout'")).firstMatch], 60); sleep(2)
     if let p = primo([safari.buttons["More"], safari.buttons["Options"], safari.buttons["Ellipsis"]], 5) { p.tap() } else { safari.coordinate(withNormalizedOffset: CGVector(dx: 0.127, dy: 0.94)).tap() }
     sleep(2); foto("opzioni"); print(safari.debugDescription)
   }

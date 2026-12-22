@@ -11,7 +11,7 @@ jobs:
         test: ${{ fromJSON(inputs.test) }}
     name: iOS ${{ matrix.ios }} - ${{ matrix.cosa }} ${{ matrix.test }}
     runs-on: ${{ matrix.ios == '27' && 'xcode-27' || 'macos-26' }}
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Accendi iPhone
@@ -36,8 +36,10 @@ jobs:
           xcrun simctl addmedia $UDID video/hevc-20s.mov
           HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen >/dev/null
           xcodegen -q
+          SOLO=""; for t in ${{ matrix.test }}; do SOLO="$SOLO -only-testing:UITests/Galleria/$t"; done
+          xcrun simctl openurl $UDID "http://localhost:8123/galleria.html"; sleep 45
           set +e
-          xcodebuild test -project Prova.xcodeproj -scheme Prova -destination "id=$UDID" -only-testing:UITests/Galleria/${{ matrix.test }} -resultBundlePath risultati/esito.xcresult > risultati/xcodebuild.txt 2>&1
+          xcodebuild test -project Prova.xcodeproj -scheme Prova -destination "id=$UDID" $SOLO -resultBundlePath risultati/esito.xcresult > risultati/xcodebuild.txt 2>&1
           esito=$?
           xcrun xcresulttool export attachments --path risultati/esito.xcresult --output-path risultati/foto
           rm -rf risultati/esito.xcresult
