@@ -1,13 +1,13 @@
 name: Prova
-on: { push: {}, workflow_dispatch: {} }
+on: { workflow_dispatch: { inputs: { ios: { default: '["27"]' }, cosa: { default: '["comprimi"]' } } } }
 permissions: { contents: read }
 jobs:
   prova:
     strategy:
       fail-fast: false
       matrix:
-        ios: ['26', '27']
-        cosa: [comprimi, galleria]
+        ios: ${{ fromJSON(inputs.ios) }}
+        cosa: ${{ fromJSON(inputs.cosa) }}
     name: iOS ${{ matrix.ios }} - ${{ matrix.cosa }}
     runs-on: ${{ matrix.ios == '27' && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 25
