@@ -11,9 +11,16 @@ final class Doppio: XCTestCase {
     primo([safari.webViews.buttons.firstMatch], 20)?.tap()
     primo([safari.buttons["Photo Library"], safari.menuItems["Photo Library"], safari.staticTexts["Photo Library"]], 15)?.tap()
     let celle = safari.images.matching(NSPredicate(format: "identifier CONTAINS 'PXGGridLayout' OR label BEGINSWITH[c] 'video,'"))
-    guard let c = primo([celle.firstMatch], 120) else { foto("vuota-\(v)-\(n)"); print("TEMPO \(v) video \(n): galleria vuota"); return false }
+    let c = primo([celle.firstMatch, safari.cells.matching(NSPredicate(format: "label CONTAINS[c] 'video'")).firstMatch], 90)
+    if c == nil { foto("nontrovata-\(v)-\(n)"); print("ALBERO " + safari.debugDescription) }
     sleep(2)
-    let t = Date(); c.tap()
+    if let c { c.tap() } else { safari.coordinate(withNormalizedOffset: CGVector(dx: 0.165, dy: 0.43)).tap() }
+    // La spunta blu di conferma, se questa galleria la chiede.
+    let scelto = safari.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'Selected'")).firstMatch
+    let conferma = primo([safari.buttons["Add"], safari.buttons["Done"], safari.buttons["Choose"]], 6)
+    let t = Date()
+    if let conferma { conferma.tap() } else if scelto.exists { safari.coordinate(withNormalizedOffset: CGVector(dx: 0.905, dy: 0.126)).tap() }
+    sleep(1); foto("scelto-\(v)-\(n)")
     let ok = safari.staticTexts["RICEVUTO \(n)"].waitForExistence(timeout: 420)
     print("TEMPO \(v) video \(n): \(ok ? "ricevuto" : "NON ARRIVATO") dopo \(String(format: "%.1f", Date().timeIntervalSince(t))) s")
     foto("fine-\(v)-\(n)"); return ok

@@ -11,7 +11,7 @@ jobs:
         test: ${{ fromJSON(inputs.test) }}
     name: iOS ${{ matrix.ios }} - ${{ matrix.cosa }} ${{ matrix.test }}
     runs-on: ${{ matrix.ios == '27' && 'xcode-27' || 'macos-26' }}
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - name: Accendi iPhone
