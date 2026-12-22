@@ -1,5 +1,5 @@
 name: Prova
-on: { workflow_dispatch: { inputs: { ios: { default: '["27"]' }, cosa: { default: '["comprimi"]' } } } }
+on: { workflow_dispatch: { inputs: { ios: { default: '["27"]' }, cosa: { default: '["comprimi"]' }, test: { default: '["-"]' } } } }
 permissions: { contents: read }
 jobs:
   prova:
@@ -8,7 +8,8 @@ jobs:
       matrix:
         ios: ${{ fromJSON(inputs.ios) }}
         cosa: ${{ fromJSON(inputs.cosa) }}
-    name: iOS ${{ matrix.ios }} - ${{ matrix.cosa }}
+        test: ${{ fromJSON(inputs.test) }}
+    name: iOS ${{ matrix.ios }} - ${{ matrix.cosa }} ${{ matrix.test }}
     runs-on: ${{ matrix.ios == '27' && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 25
     steps:
@@ -32,11 +33,11 @@ jobs:
       - name: Galleria
         if: matrix.cosa == 'galleria'
         run: |
-          xcrun simctl addmedia $UDID video/hevc-lungo.mov
+          xcrun simctl addmedia $UDID video/hevc-20s.mov
           HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen >/dev/null
           xcodegen -q
           set +e
-          xcodebuild test -project Prova.xcodeproj -scheme Prova -destination "id=$UDID" -resultBundlePath risultati/esito.xcresult > risultati/xcodebuild.txt 2>&1
+          xcodebuild test -project Prova.xcodeproj -scheme Prova -destination "id=$UDID" -only-testing:UITests/Galleria/${{ matrix.test }} -resultBundlePath risultati/esito.xcresult > risultati/xcodebuild.txt 2>&1
           esito=$?
           xcrun xcresulttool export attachments --path risultati/esito.xcresult --output-path risultati/foto
           rm -rf risultati/esito.xcresult
@@ -45,4 +46,4 @@ jobs:
           exit $esito
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'ios${{ matrix.ios }}-${{ matrix.cosa }}', path: risultati, retention-days: 7 }
+        with: { name: 'ios${{ matrix.ios }}-${{ matrix.cosa }}-${{ matrix.test }}', path: risultati, retention-days: 7 }
