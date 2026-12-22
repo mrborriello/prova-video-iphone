@@ -33,7 +33,7 @@ jobs:
       - name: Galleria
         if: matrix.cosa == 'galleria'
         run: |
-          xcrun simctl addmedia $UDID video/hevc-20s.mov
+          case '${{ matrix.test }}' in *H264*) V=video/h264-20s.mov;; *) V=video/hevc-20s.mov;; esac; xcrun simctl addmedia $UDID $V
           HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen >/dev/null
           xcodegen -q
           SOLO=""; for t in ${{ matrix.test }}; do SOLO="$SOLO -only-testing:UITests/Galleria/$t"; done
@@ -43,7 +43,7 @@ jobs:
           esito=$?
           xcrun xcresulttool export attachments --path risultati/esito.xcresult --output-path risultati/foto
           rm -rf risultati/esito.xcresult
-          grep -E "Test Case|error:" risultati/xcodebuild.txt | head -40
+          grep -E "Test Case|error:|^TEMPO" risultati/xcodebuild.txt | head -40
           cat risultati/log.txt
           exit $esito
       - uses: actions/upload-artifact@v4
